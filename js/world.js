@@ -215,6 +215,7 @@ function buildTerrain() {
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;
   G.scene.add(mesh);
+  G.terrainMesh = mesh;
 
   // water
   const wgeo = new THREE.PlaneGeometry(size, size, 40, 40);

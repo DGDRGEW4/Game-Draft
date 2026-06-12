@@ -4,6 +4,8 @@ import { G, DAY_LENGTH } from './state.js';
 import { initWorld, updateSky, updateWater } from './world.js';
 import { initPlayer, updatePlayer, requestLock } from './player.js';
 import { initHUD, updateHUD, notify } from './ui.js';
+import { updateActions, primaryAction, interactAction, updateAnims, tickCooldown, getHovered } from './actions.js';
+import { updateFarming, farmingDailyTick } from './farming.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -38,12 +40,18 @@ function wireMenus() {
   $('start-btn').addEventListener('click', startGame);
 
   document.addEventListener('keydown', (e) => {
-    if (!G.started) return;
-    if (e.code === 'Escape') { /* pointer lock exit handles pause */ }
+    if (!G.started || G.paused) return;
     if (e.code >= 'Digit1' && e.code <= 'Digit9') {
       G.slot = Number(e.code.slice(5)) - 1;
       updateHUD();
     }
+    if (e.code === 'KeyE') interactAction();
+  });
+
+  document.addEventListener('mousedown', (e) => {
+    if (!G.started || G.paused || e.button !== 0) return;
+    if (!G.pointerLocked && !G.testMode) return;
+    primaryAction();
   });
 
   document.addEventListener('pointerlockchange', () => {
@@ -75,7 +83,7 @@ function advanceTime(dt) {
 }
 
 function dailyTick() {
-  // extended by later stages: crops, villagers, economy
+  farmingDailyTick();
 }
 function onDawn() {}
 
@@ -93,6 +101,10 @@ function loop() {
 
   advanceTime(dt);
   updatePlayer(dt);
+  updateActions();
+  updateFarming(dt);
+  updateAnims(dt);
+  tickCooldown(dt);
   updateSky();
   updateWater(now / 1000);
 
@@ -114,5 +126,8 @@ updateHUD();
 if (G.testMode) {
   window.GAME = G;
   window.GAME_START = startGame;
+  window.GAME_HOVER = () => { const h = getHovered(); return h ? h.kind : null; };
+  window.GAME_INTERACT = interactAction;
+  window.GAME_USE = primaryAction;
 }
 loop();
