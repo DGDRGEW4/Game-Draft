@@ -133,9 +133,13 @@ export function harvestPlot(plot) {
 
 // continuous growth — crops visibly change stage as days pass
 export function updateFarming(dt) {
+  growCrops(dt / DAY_LENGTH);
+}
+
+// also used to fast-forward growth while the player sleeps
+export function growCrops(dtDays) {
   const season = seasonOf(G.day);
   const seasonMult = season === 'Winter' ? 0.15 : season === 'Autumn' ? 0.8 : 1;
-  const dtDays = dt / DAY_LENGTH;
   for (const plot of G.plots) {
     if (!plot.crop) continue;
     const rate = (plot.watered ? 1 : 0.4) * seasonMult;

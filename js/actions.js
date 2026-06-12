@@ -154,7 +154,7 @@ function refillCan() {
 function chopHit(tree) {
   if (!tree.alive) return;
   if (!spendStamina(4)) return;
-  tree.hp--;
+  tree.hp -= G.toolTier || 1;
   shake(tree.mesh);
   if (tree.hp <= 0) {
     tree.alive = false;
@@ -182,7 +182,7 @@ function chopHit(tree) {
 function mineHit(rock) {
   if (!rock.alive) return;
   if (!spendStamina(5)) return;
-  rock.hp--;
+  rock.hp -= G.toolTier || 1;
   shake(rock.mesh);
   rock.mesh.scale.multiplyScalar(0.93);
   if (rock.hp <= 0) {

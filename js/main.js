@@ -5,7 +5,8 @@ import { initWorld, updateSky, updateWater } from './world.js';
 import { initPlayer, updatePlayer, requestLock } from './player.js';
 import { initHUD, updateHUD, notify } from './ui.js';
 import { updateActions, primaryAction, interactAction, updateAnims, tickCooldown, getHovered } from './actions.js';
-import { updateFarming, farmingDailyTick } from './farming.js';
+import { updateFarming, growCrops, farmingDailyTick } from './farming.js';
+import { initBuildings, toggleBuildMode, cycleGhost, rotateGhost, updateBuildMode, tryPlaceBuilding, updateSpinners, spawnBuilding, applyEffects } from './buildings.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -46,12 +47,20 @@ function wireMenus() {
       updateHUD();
     }
     if (e.code === 'KeyE') interactAction();
+    if (e.code === 'KeyB') toggleBuildMode();
+    if (G.buildMode) {
+      if (e.code === 'KeyR') rotateGhost();
+      if (e.code === 'ArrowUp') cycleGhost(-1);
+      if (e.code === 'ArrowDown') cycleGhost(1);
+    }
   });
 
   document.addEventListener('mousedown', (e) => {
     if (!G.started || G.paused || e.button !== 0) return;
+    if (e.target.closest && e.target.closest('.build-item')) return;   // menu clicks
     if (!G.pointerLocked && !G.testMode) return;
-    primaryAction();
+    if (G.buildMode) tryPlaceBuilding();
+    else primaryAction();
   });
 
   document.addEventListener('pointerlockchange', () => {
@@ -87,6 +96,21 @@ function dailyTick() {
 }
 function onDawn() {}
 
+function doSleep() {
+  G.requestSleep = false;
+  const p = G.player;
+  const hours = G.hour < 5 ? 6 - G.hour : 24 - G.hour + 6;
+  growCrops(hours / 24);
+  if (G.hour >= 5) { G.day++; dailyTick(); }
+  G.hour = 6;
+  p.energy = 100;
+  p.hunger = Math.max(0, p.hunger - 16);
+  p.health = Math.min(100, p.health + 25);
+  p.stamina = 100;
+  notify('🌅 You wake rested at dawn.');
+  updateHUD();
+}
+
 // ---------- loop ----------
 let last = performance.now();
 let hudT = 0;
@@ -99,11 +123,14 @@ function loop() {
   if (!G.started) { G.renderer.render(G.scene, G.camera); return; }
   if (G.paused) return;
 
+  if (G.requestSleep) doSleep();
   advanceTime(dt);
   updatePlayer(dt);
   updateActions();
+  updateBuildMode();
   updateFarming(dt);
   updateAnims(dt);
+  updateSpinners(dt);
   tickCooldown(dt);
   updateSky();
   updateWater(now / 1000);
@@ -118,6 +145,7 @@ function loop() {
 G.testMode = new URLSearchParams(location.search).has('test');
 initThree();
 initWorld();
+initBuildings();
 initPlayer();
 initHUD();
 wireMenus();
@@ -129,5 +157,6 @@ if (G.testMode) {
   window.GAME_HOVER = () => { const h = getHovered(); return h ? h.kind : null; };
   window.GAME_INTERACT = interactAction;
   window.GAME_USE = primaryAction;
+  window.GAME_SPAWN = (b) => { G.buildings.push(b); spawnBuilding(b); applyEffects(); };
 }
 loop();
