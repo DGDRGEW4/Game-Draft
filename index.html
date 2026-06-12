@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hearthshire — A Medieval Tale</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header id="topbar">
+    <div id="title-block">
+      <h1>🏰 Hearthshire</h1>
+      <div id="day-display">Day 1 · Spring</div>
+    </div>
+    <div id="resources">
+      <div class="res" title="Gold">🪙 <span id="res-gold">0</span></div>
+      <div class="res" title="Wood">🪵 <span id="res-wood">0</span></div>
+      <div class="res" title="Stone">🪨 <span id="res-stone">0</span></div>
+      <div class="res" title="Food">🌾 <span id="res-food">0</span></div>
+      <div class="res" title="Population / Housing">👥 <span id="res-pop">0</span>/<span id="res-cap">0</span></div>
+      <div class="res" title="Renown — earn it through deeds and great works">⭐ <span id="res-renown">0</span></div>
+    </div>
+    <div id="rank-block">
+      <div id="rank-display">Rank: <span id="rank-name">Peasant</span></div>
+      <button id="rankup-btn" class="hidden">⬆ Advance Rank</button>
+    </div>
+  </header>
+
+  <main>
+    <aside id="sidebar">
+      <section id="build-panel">
+        <h2>⚒️ Build</h2>
+        <div id="build-buttons"></div>
+        <button id="demolish-btn" class="tool-btn">🔨 Demolish</button>
+        <button id="cancel-btn" class="tool-btn hidden">✖ Cancel</button>
+      </section>
+
+      <section id="hero-panel">
+        <h2>🛡️ Your Character</h2>
+        <div id="hero-stats"></div>
+        <div id="gear-shop"></div>
+      </section>
+
+      <section id="quest-panel">
+        <h2>⚔️ Quests</h2>
+        <div id="quest-list"></div>
+      </section>
+    </aside>
+
+    <section id="map-wrap">
+      <div id="map"></div>
+      <div id="tile-tip" class="hidden"></div>
+    </section>
+
+    <aside id="log-panel">
+      <h2>📜 Chronicle</h2>
+      <div id="log"></div>
+      <div id="save-controls">
+        <button id="save-btn">💾 Save</button>
+        <button id="reset-btn">🗑 New Game</button>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Combat modal -->
+  <div id="modal-backdrop" class="hidden">
+    <div id="combat-modal" class="modal hidden">
+      <h2 id="combat-title">Battle!</h2>
+      <div id="combat-arena">
+        <div class="combatant">
+          <div class="combatant-icon" id="hero-icon">🧑‍🌾</div>
+          <div class="combatant-name">You</div>
+          <div class="hp-bar"><div id="hero-hp-fill" class="hp-fill"></div></div>
+          <div id="hero-hp-text"></div>
+        </div>
+        <div id="combat-vs">⚔️</div>
+        <div class="combatant">
+          <div class="combatant-icon" id="enemy-icon">👹</div>
+          <div class="combatant-name" id="enemy-name">Enemy</div>
+          <div class="hp-bar"><div id="enemy-hp-fill" class="hp-fill enemy"></div></div>
+          <div id="enemy-hp-text"></div>
+        </div>
+      </div>
+      <div id="combat-log"></div>
+      <div id="combat-actions">
+        <button id="attack-btn">⚔️ Attack</button>
+        <button id="defend-btn">🛡️ Defend</button>
+        <button id="flee-btn">🏃 Flee</button>
+      </div>
+    </div>
+
+    <div id="event-modal" class="modal hidden">
+      <h2 id="event-title"></h2>
+      <p id="event-text"></p>
+      <div id="event-actions"></div>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
