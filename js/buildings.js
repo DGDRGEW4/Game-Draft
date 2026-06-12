@@ -425,8 +425,13 @@ function rebuildRuin(r) {
 // ---------- init & interactions ----------
 export function initBuildings() {
   G.spinners = [];
+  G.finishBuilding = finishBuilding;   // builder villagers complete sites overnight
   if (!G.ruins.length) {
-    for (const s of RUIN_SPOTS) G.ruins.push({ id: uid(), ...s, rebuilt: false });
+    RUIN_SPOTS.forEach((s, i) => {
+      const saved = (G.pendingRuins || [])[i];
+      G.ruins.push({ id: uid(), ...s, rebuilt: !!(saved && saved.rebuilt) });
+    });
+    G.pendingRuins = null;
   }
   for (const r of G.ruins) spawnRuin(r);
   for (const b of G.buildings) spawnBuilding(b);

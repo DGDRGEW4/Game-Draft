@@ -106,6 +106,12 @@ export function plantCrop(plot, type) {
   return true;
 }
 
+// villager farmers carry their own water
+export function waterPlotFree(plot) {
+  plot.watered = true;
+  plot.mesh.material = MAT.soilWet;
+}
+
 export function waterPlot(plot) {
   if (G.can.water <= 0) { notify('Watering can is empty — refill at the river or a well.'); return false; }
   if (plot.watered) return false;
@@ -154,6 +160,19 @@ export function farmingDailyTick() {
   for (const plot of G.plots) {
     if (plot.watered) { plot.watered = false; plot.mesh.material = MAT.soil; }
   }
+}
+
+// rebuild plot meshes from saved data
+export function initFarming() {
+  for (const data of G.pendingPlots || []) {
+    const plot = tillPlot(data.x, data.z);
+    plot.crop = data.crop;
+    plot.progress = data.progress || 0;
+    plot.watered = !!data.watered;
+    if (plot.watered) plot.mesh.material = MAT.soilWet;
+    refreshCropMesh(plot);
+  }
+  G.pendingPlots = null;
 }
 
 export function removePlot(plot) {

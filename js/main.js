@@ -1,12 +1,15 @@
-// Boot, game loop, time-of-day, daily tick orchestration.
+// Boot, game loop, time-of-day, daily tick orchestration, menus.
 import * as THREE from 'three';
 import { G, DAY_LENGTH } from './state.js';
 import { initWorld, updateSky, updateWater } from './world.js';
 import { initPlayer, updatePlayer, requestLock } from './player.js';
 import { initHUD, updateHUD, notify } from './ui.js';
 import { updateActions, primaryAction, interactAction, updateAnims, tickCooldown, getHovered } from './actions.js';
-import { updateFarming, growCrops, farmingDailyTick } from './farming.js';
+import { initFarming, updateFarming, growCrops, farmingDailyTick, tillPlot, refreshCropMesh } from './farming.js';
 import { initBuildings, toggleBuildMode, cycleGhost, rotateGhost, updateBuildMode, tryPlaceBuilding, updateSpinners, spawnBuilding, applyEffects } from './buildings.js';
+import { initNPCs, updateVillagers, villagersDailyTick, villagerArrives, closeDialog } from './npc.js';
+import { initEconomy, economyDailyTick, closeTrade } from './economy.js';
+import { loadIntoState, saveGame, hasSave, exportSave, importSave, clearSave } from './save.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -28,20 +31,43 @@ function initThree() {
   });
 }
 
-function startGame() {
+let worldReady = false;
+
+function bootWorld() {
+  if (worldReady) return;
+  worldReady = true;
+  initWorld();
+  initBuildings();
+  initFarming();
+  initNPCs();
+  initEconomy();
+  updateSky();
+  updateHUD();
+}
+
+function startGame(fromSave) {
+  if (fromSave) loadIntoState();
+  bootWorld();
   $('start-screen').classList.add('hidden');
   $('hud').classList.remove('hidden');
   G.started = true;
   G.paused = false;
   requestLock();
-  notify('Welcome to Ashenford. The village lies in ruins — rebuild it.');
+  notify(fromSave ? '📜 Welcome back to Ashenford.' : 'Welcome to Ashenford. The village lies in ruins — rebuild it.');
+  if (!fromSave) notify('Rebuild your cottage first: gather wood (axe) and stone (pick).');
 }
 
 function wireMenus() {
-  $('start-btn').addEventListener('click', startGame);
+  $('start-btn').addEventListener('click', () => startGame(false));
+  $('continue-btn').addEventListener('click', () => startGame(true));
+  if (hasSave()) $('continue-btn').classList.remove('hidden');
 
   document.addEventListener('keydown', (e) => {
     if (!G.started || G.paused) return;
+    if (G.uiOpen) {
+      if (e.code === 'Escape' || e.code === 'KeyE') { closeTrade(); closeDialog(); }
+      return;
+    }
     if (e.code >= 'Digit1' && e.code <= 'Digit9') {
       G.slot = Number(e.code.slice(5)) - 1;
       updateHUD();
@@ -56,7 +82,7 @@ function wireMenus() {
   });
 
   document.addEventListener('mousedown', (e) => {
-    if (!G.started || G.paused || e.button !== 0) return;
+    if (!G.started || G.paused || G.uiOpen || e.button !== 0) return;
     if (e.target.closest && e.target.closest('.build-item')) return;   // menu clicks
     if (!G.pointerLocked && !G.testMode) return;
     if (G.buildMode) tryPlaceBuilding();
@@ -66,11 +92,30 @@ function wireMenus() {
   document.addEventListener('pointerlockchange', () => {
     if (!G.started || G.testMode) return;
     const locked = document.pointerLockElement === G.renderer.domElement;
-    if (!locked) showPause(true);
-    else showPause(false);
+    if (!locked && !G.uiOpen) showPause(true);
+    else if (locked) showPause(false);
   });
 
+  G.closeUi = () => { if (G.started && !G.testMode) requestLock(); };
+
   $('resume-btn').addEventListener('click', () => { showPause(false); requestLock(); });
+  $('save-btn').addEventListener('click', () => { saveGame(); });
+  $('export-btn').addEventListener('click', exportSave);
+  $('import-btn').addEventListener('click', () => $('import-file').click());
+  $('import-file').addEventListener('change', (e) => {
+    if (e.target.files && e.target.files[0]) importSave(e.target.files[0]);
+  });
+  $('newgame-btn').addEventListener('click', () => {
+    if (confirm('Abandon Ashenford and start anew? Your save will be erased.')) {
+      clearSave();
+      location.reload();
+    }
+  });
+  $('victory-close').addEventListener('click', () => {
+    $('victory').classList.add('hidden');
+    G.uiOpen = false;
+    G.closeUi();
+  });
 }
 
 function showPause(show) {
@@ -80,21 +125,20 @@ function showPause(show) {
 
 // ---------- time ----------
 function advanceTime(dt) {
-  const prevHour = G.hour;
   G.hour += (dt / DAY_LENGTH) * 24;
   if (G.hour >= 24) {
     G.hour -= 24;
     G.day++;
     dailyTick();
   }
-  // dawn event hook (6:00)
-  if (prevHour < 6 && G.hour >= 6) onDawn();
 }
 
 function dailyTick() {
   farmingDailyTick();
+  villagersDailyTick();
+  economyDailyTick();
+  saveGame(true);   // dawn autosave
 }
-function onDawn() {}
 
 function doSleep() {
   G.requestSleep = false;
@@ -118,9 +162,12 @@ let hudT = 0;
 function loop() {
   requestAnimationFrame(loop);
   const now = performance.now();
-  let dt = Math.min((now - last) / 1000, 0.1);
+  const dt = Math.min((now - last) / 1000, 0.1);
   last = now;
-  if (!G.started) { G.renderer.render(G.scene, G.camera); return; }
+  if (!G.started) {
+    if (worldReady) G.renderer.render(G.scene, G.camera);
+    return;
+  }
   if (G.paused) return;
 
   if (G.requestSleep) doSleep();
@@ -129,6 +176,7 @@ function loop() {
   updateActions();
   updateBuildMode();
   updateFarming(dt);
+  updateVillagers(dt);
   updateAnims(dt);
   updateSpinners(dt);
   tickCooldown(dt);
@@ -144,19 +192,22 @@ function loop() {
 // ---------- boot ----------
 G.testMode = new URLSearchParams(location.search).has('test');
 initThree();
-initWorld();
-initBuildings();
 initPlayer();
 initHUD();
 wireMenus();
-updateSky();
-updateHUD();
 if (G.testMode) {
   window.GAME = G;
-  window.GAME_START = startGame;
+  window.GAME_START = (fromSave) => startGame(!!fromSave);
   window.GAME_HOVER = () => { const h = getHovered(); return h ? h.kind : null; };
   window.GAME_INTERACT = interactAction;
   window.GAME_USE = primaryAction;
   window.GAME_SPAWN = (b) => { G.buildings.push(b); spawnBuilding(b); applyEffects(); };
+  window.GAME_ARRIVE = villagerArrives;
+  window.GAME_TICK = dailyTick;
+  window.GAME_SAVE = () => saveGame(true);
+  window.GAME_TILL = (x, z, crop, progress) => {
+    const plot = tillPlot(x, z);
+    if (crop) { plot.crop = crop; plot.progress = progress || 0; refreshCropMesh(plot); }
+  };
 }
 loop();
